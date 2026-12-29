@@ -1,0 +1,158 @@
+{
+  "name": "claude-usage-statusbar",
+  "displayName": "Claude Usage Status Bar",
+  "description": "Affiche les limites Claude 5h et hebdo dans la barre d'état.",
+  "version": "0.2.0",
+  "publisher": "hugoerb",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HugoErb/claude-usage-statusbar.git"
+  },
+  "engines": {
+    "vscode": "^1.94.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./extension.js",
+  "scripts": {
+    "test": "node --test"
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeUsage.refresh",
+        "title": "Claude Usage: Rafraîchir"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Usage",
+      "properties": {
+        "claudeUsage.refreshMinutes": {
+          "type": "number",
+          "default": 2,
+          "minimum": 1,
+          "description": "Intervalle de rafraîchissement en minutes."
+        },
+        "claudeUsage.barWidth": {
+          "type": "number",
+          "default": 10,
+          "minimum": 4,
+          "maximum": 30,
+          "description": "Longueur de chaque barre, en segments de 8 pixels."
+        }
+      }
+    },
+    "icons": {
+      "claudebar-0n": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E000"
+        }
+      },
+      "claudebar-0l": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E001"
+        }
+      },
+      "claudebar-0r": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E002"
+        }
+      },
+      "claudebar-1n": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E003"
+        }
+      },
+      "claudebar-1l": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E004"
+        }
+      },
+      "claudebar-1r": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E005"
+        }
+      },
+      "claudebar-2n": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E006"
+        }
+      },
+      "claudebar-2l": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E007"
+        }
+      },
+      "claudebar-2r": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E008"
+        }
+      },
+      "claudebar-3n": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E009"
+        }
+      },
+      "claudebar-3l": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E00A"
+        }
+      },
+      "claudebar-3r": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E00B"
+        }
+      },
+      "claudebar-4n": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E00C"
+        }
+      },
+      "claudebar-4l": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E00D"
+        }
+      },
+      "claudebar-4r": {
+        "description": "Case de jauge Claude Usage",
+        "default": {
+          "fontPath": "./claude-bar.woff",
+          "fontCharacter": "\\E00E"
+        }
+      }
+    }
+  }
+}
