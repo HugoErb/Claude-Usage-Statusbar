@@ -1,13 +1,14 @@
 // Affiche les limites Claude 5h et hebdo dans la barre d'état de VS Code.
 // Les données viennent de l'endpoint OAuth d'usage d'Anthropic (non documenté),
 // avec le token que Claude Code stocke dans ~/.claude/.credentials.json.
-// Les pourcentages sont aussi écrits dans ~/.claude/usage.json, pour que Claude Code puisse les lire.
+// Les pourcentages sont écrits dans ~/.claude/usage.json : les autres fenêtres et Claude Code les y lisent.
 const vscode = require('vscode');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const https = require('https');
 const { elapsedFraction, barIcons, formatNow, formatReset, tooltipSvg } = require('./gauge');
+const { createSync } = require('./sync');
 
 const CREDENTIALS_PATH = path.join(os.homedir(), '.claude', '.credentials.json');
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
@@ -23,11 +24,21 @@ const gauges = [
   { key: 'five_hour', label: '5h', title: 'Session actuelle', durationMs: 5 * 60 * 60 * 1000 },
   { key: 'seven_day', label: 'Hebdo', title: 'Cette semaine', durationMs: 7 * 24 * 60 * 60 * 1000 },
 ];
+// Relecture des données partagées et avancée du trait. N'appelle l'API que si c'est le moment.
+const TICK_MS = 15 * 1000;
 let timer;
-// Dernière réponse reçue, pour redessiner sans rappeler l'API. null après une erreur.
-let lastUsage = null;
+let sync;
+// Dernier résultat affiché, pour redessiner au changement de thème.
+let last = null;
 
 function activate(context) {
+  sync = createSync({
+    usagePath: USAGE_PATH,
+    dir: context.globalStorageUri.fsPath,
+    keys: gauges.map(({ key }) => key),
+    fetchUsage: () => fetchUsage(readToken()), // relu à chaque fois : Claude Code renouvelle le token
+  });
+
   // Priorité haute = plus à gauche dans le groupe de droite.
   let priority = 1000;
   for (const gauge of gauges) {
@@ -45,24 +56,18 @@ function activate(context) {
   }
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('claudeUsage.refresh', refresh),
+    vscode.commands.registerCommand('claudeUsage.refresh', () => refresh({ manual: true })),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('claudeUsage')) schedule();
+      if (e.affectsConfiguration('claudeUsage')) void refresh();
     }),
     // L'infobulle est une image : ses couleurs ne suivent pas le thème toutes seules.
     vscode.window.onDidChangeActiveColorTheme(() => {
-      if (lastUsage) renderAll(lastUsage);
+      if (last) show(last);
     }),
     { dispose: () => clearInterval(timer) }
   );
 
-  schedule();
-}
-
-function schedule() {
-  clearInterval(timer);
-  const minutes = vscode.workspace.getConfiguration('claudeUsage').get('refreshMinutes', 2);
-  timer = setInterval(refresh, Math.max(1, minutes) * 60 * 1000);
+  timer = setInterval(refresh, TICK_MS);
   void refresh();
 }
 
@@ -90,7 +95,10 @@ function fetchUsage(token) {
         res.on('data', (c) => (body += c));
         res.on('end', () => {
           if (res.statusCode !== 200) {
-            reject(new Error(`HTTP ${res.statusCode}`));
+            const error = new Error(`HTTP ${res.statusCode}`);
+            error.statusCode = res.statusCode;
+            error.retryAfter = res.headers['retry-after'];
+            reject(error);
             return;
           }
           try {
@@ -112,15 +120,28 @@ function colorFor(pct) {
   return GREEN;
 }
 
+function formatTime(time) {
+  return new Date(time).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function describeError({ error, blockedUntil }) {
+  if (error === 'HTTP 401') return 'token expiré, ouvre Claude Code pour le renouveler, puis clique ici';
+  if (error === 'HTTP 429') return `trop de requêtes (HTTP 429), nouvel essai à ${formatTime(blockedUntil)}`;
+  return error;
+}
+
 function percentOf(windowData) {
   const pct = windowData?.utilization;
   return typeof pct === 'number' ? Math.max(0, Math.min(100, pct)) : null;
 }
 
-function renderAll(usage) {
+function renderAll(usage, problem) {
   const rows = gauges.map(({ key, title, durationMs }) => {
-    const pct = percentOf(usage[key]);
-    const resetsAt = usage[key]?.resets_at;
+    // Une période terminée repart de zéro : son ancien pourcentage ne vaut plus rien.
+    const isOver = usage[key]?.resets_at && new Date(usage[key].resets_at) <= Date.now();
+    const windowData = isOver ? null : usage[key];
+    const pct = percentOf(windowData);
+    const resetsAt = windowData?.resets_at;
     const fraction = elapsedFraction(resetsAt, durationMs);
     return {
       title,
@@ -130,63 +151,54 @@ function renderAll(usage) {
       now: fraction === null ? '' : formatNow(fraction, durationMs),
     };
   });
-  const tooltip = buildTooltip(rows);
-  gauges.forEach((gauge, i) => render(gauge, rows[i], tooltip));
+  const note = problem ? `Données de ${formatTime(usage.updated_at)} : ${problem}` : 'Cliquer pour rafraîchir';
+  const tooltip = buildTooltip(rows, note);
+  gauges.forEach((gauge, i) => render(gauge, rows[i], tooltip, problem && i === 0 ? '$(warning) ' : ''));
 }
 
-function buildTooltip(rows) {
+function buildTooltip(rows, note) {
   const { kind } = vscode.window.activeColorTheme;
   const isDark = kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast;
   const image = Buffer.from(tooltipSvg(rows, isDark)).toString('base64');
   const alt = rows
     .map(({ title, pct, reset, now }) => [`${title} : ${pct === null ? '--' : `${Math.round(pct)} %`}`, reset, now].filter(Boolean).join(', '))
     .join(' ; ');
-  return new vscode.MarkdownString(`![${alt}](data:image/svg+xml;base64,${image})\n\n_Cliquer pour rafraîchir_`);
+  return new vscode.MarkdownString(`![${alt}](data:image/svg+xml;base64,${image})\n\n_${note}_`);
 }
 
-function render({ item, label }, { pct, fraction }, tooltip) {
+function render({ item, label }, { pct, fraction }, tooltip, prefix) {
   const width = vscode.workspace.getConfiguration('claudeUsage').get('barWidth', 10);
-  item.text = pct === null ? `${label} --` : `${label} ${barIcons(pct, fraction, width)} ${Math.round(pct)}%`;
+  const text = pct === null ? '--' : `${barIcons(pct, fraction, width)} ${Math.round(pct)}%`;
+  // Rien à renvoyer à VS Code si rien n'a bougé : l'infobulle ouverte ne clignote pas.
+  if (item.text !== `${prefix}${label} ${text}`) item.text = `${prefix}${label} ${text}`;
   item.color = pct === null ? undefined : colorFor(pct);
-  item.tooltip = tooltip;
+  if (item.tooltip?.value !== tooltip.value) item.tooltip = tooltip;
   item.show();
 }
 
-// Pourcentages et heures de reset seulement : jamais le token ni le reste de la réponse.
-function saveUsage(usage) {
-  const saved = { updated_at: new Date().toISOString() };
-  for (const { key } of gauges) {
-    const { utilization = null, resets_at = null } = usage[key] ?? {};
-    saved[key] = { utilization, resets_at };
-  }
-  try {
-    fs.writeFileSync(USAGE_PATH, JSON.stringify(saved, null, 2) + '\n');
-  } catch (err) {
-    // La barre d'état ne dépend pas de ce fichier : elle doit rester affichée.
-    console.error(`Claude Usage : écriture de ${USAGE_PATH} impossible (${err.message})`);
-  }
-}
-
 function renderError(message) {
-  lastUsage = null;
   gauges[1].item.hide();
   const { item } = gauges[0];
   item.text = '$(warning) Claude';
   item.color = undefined;
-  item.tooltip = `Claude Usage : ${message}\n\nCliquer pour réessayer.`;
+  item.tooltip = `Claude Usage : ${message}`;
   item.show();
 }
 
-async function refresh() {
+function show(result) {
+  last = result;
+  const problem = result.error && describeError(result);
+  if (result.usage) renderAll(result.usage, problem);
+  else if (problem) renderError(problem);
+  // Sinon, une autre fenêtre fait le premier appel : l'icône de chargement reste affichée.
+}
+
+async function refresh({ manual = false } = {}) {
+  const minutes = vscode.workspace.getConfiguration('claudeUsage').get('refreshMinutes', 5);
   try {
-    // Relu à chaque fois : Claude Code renouvelle le token dans ce fichier.
-    const usage = await fetchUsage(readToken());
-    lastUsage = usage;
-    renderAll(usage);
-    saveUsage(usage);
+    show(await sync({ intervalMs: Math.max(1, minutes) * 60 * 1000, manual }));
   } catch (err) {
-    const msg = err.message === 'HTTP 401' ? 'token expiré, ouvre Claude Code pour le renouveler' : err.message;
-    renderError(msg);
+    renderError(err.message);
   }
 }
 

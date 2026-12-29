@@ -8,6 +8,7 @@ Extension VS Code qui affiche dans la barre d'état tes limites d'usage Claude :
 - **Le trait vertical** montre où tu en es dans la période. Si la barre le dépasse, tu consommes plus vite que le temps ne passe.
 - **Au survol**, l'infobulle détaille les deux limites et leur heure de réinitialisation.
 - **Un clic** rafraîchit les données.
+- **Toutes les fenêtres** VS Code partagent les mêmes données. Si l'API refuse un appel (HTTP 429), l'extension garde les dernières valeurs, affiche un avertissement et attend avant de réessayer.
 
 ## Installation
 
@@ -21,7 +22,7 @@ Il faut VS Code 1.94 ou plus récent, et Claude Code connecté avec un abonnemen
 
 | Réglage | Défaut | Rôle |
 | --- | --- | --- |
-| `claudeUsage.refreshMinutes` | 2 | Intervalle de rafraîchissement, en minutes |
+| `claudeUsage.refreshMinutes` | 5 | Intervalle entre deux appels à l'API, en minutes, pour toutes les fenêtres réunies |
 | `claudeUsage.barWidth` | 10 | Longueur de chaque barre, en segments de 8 pixels |
 
 ## Données et confidentialité

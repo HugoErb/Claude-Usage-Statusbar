@@ -2,7 +2,7 @@
   "name": "claude-usage-statusbar",
   "displayName": "Claude Usage Status Bar",
   "description": "Affiche les limites Claude 5h et hebdo dans la barre d'état.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "hugoerb",
   "license": "MIT",
   "repository": {
@@ -34,9 +34,9 @@
       "properties": {
         "claudeUsage.refreshMinutes": {
           "type": "number",
-          "default": 2,
+          "default": 5,
           "minimum": 1,
-          "description": "Intervalle de rafraîchissement en minutes."
+          "description": "Intervalle entre deux appels à l'API, en minutes, pour toutes les fenêtres réunies."
         },
         "claudeUsage.barWidth": {
           "type": "number",
