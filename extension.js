@@ -194,9 +194,11 @@ function show(result) {
 }
 
 async function refresh({ manual = false } = {}) {
-  const minutes = vscode.workspace.getConfiguration('claudeUsage').get('refreshMinutes', 5);
+  const minutes = vscode.workspace.getConfiguration('claudeUsage').get('refreshMinutes', 1);
   try {
-    show(await sync({ intervalMs: Math.max(1, minutes) * 60 * 1000, manual }));
+    // Marge d'un demi-tick : sans elle, l'appel attendrait souvent le tick suivant.
+    const intervalMs = Math.max(1, minutes) * 60 * 1000 - TICK_MS / 2;
+    show(await sync({ intervalMs, manual }));
   } catch (err) {
     renderError(err.message);
   }

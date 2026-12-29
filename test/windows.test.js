@@ -176,3 +176,16 @@ test('un token expiré est réessayé au clic', async () => {
   await win.click();
   assert.match(win.items[0].text, /^5h .*53%$/);
 });
+
+test('par défaut, un appel par minute pour toutes les fenêtres réunies', async () => {
+  openWindow();
+  await settle();
+  mock.timers.tick(30 * 1000);
+  openWindow();
+  await settle();
+  assert.equal(calls, 1);
+  mock.timers.tick(30 * 1000);
+  openWindow();
+  await settle();
+  assert.equal(calls, 2);
+});

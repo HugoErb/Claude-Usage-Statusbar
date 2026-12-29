@@ -22,7 +22,7 @@ Il faut VS Code 1.94 ou plus récent, et Claude Code connecté avec un abonnemen
 
 | Réglage | Défaut | Rôle |
 | --- | --- | --- |
-| `claudeUsage.refreshMinutes` | 5 | Intervalle entre deux appels à l'API, en minutes, pour toutes les fenêtres réunies |
+| `claudeUsage.refreshMinutes` | 1 | Intervalle entre deux appels à l'API, en minutes, pour toutes les fenêtres réunies |
 | `claudeUsage.barWidth` | 10 | Longueur de chaque barre, en segments de 8 pixels |
 
 ## Données et confidentialité
